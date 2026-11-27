@@ -177,17 +177,15 @@ final class MethodWithBytecodeNode extends EspressoInstrumentableRootNodeImpl {
             this.bytecodeNode.initializeFrame(frame);
             return this.bytecodeNode.execute(frame);
         }
-        byte[] methodTypeParams = collectMethodTypeParams(args);
-        byte[] classTypeParams = this.classTypeParamCount > 0 ? collectClassTypeParams((StaticObject) args[0]) : EMPTY_BYTE_ARRAY;
         
-        for (int i = 0; i < cacheKeys.length; i++){
-            if (matchKey(i, methodTypeParams, classTypeParams)) {
-                specializations[i].initializeFrame(frame);
-                return specializations[i].execute(frame);
-            }
+        if (cacheKeys.length > 0) {
+            specializations[0].initializeFrame(frame);
+            return specializations[0].execute(frame);
         }
 
         CompilerDirectives.transferToInterpreterAndInvalidate();
+        byte[] methodTypeParams = collectMethodTypeParams(args);
+        byte[] classTypeParams = this.classTypeParamCount > 0 ? collectClassTypeParams((StaticObject) args[0]) : EMPTY_BYTE_ARRAY;
 
         BytecodeNode newNode = insertSpecialization(methodTypeParams, classTypeParams);
         newNode.initializeFrame(frame);
