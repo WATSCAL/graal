@@ -39,6 +39,30 @@ object HashMap:
       result(i) = i * 12345 + 123
       i += 1
     result
+  
+  private val intValues =
+    val result = new Array[Int](N)
+    var i = 0
+    while i < N do
+      result(i) = i * 3 + 7
+      i += 1
+    result
+  
+  private val longValues =
+    val result = new Array[Long](N)
+    var i = 0
+    while i < N do
+      result(i) = (i * 3 + 7).toLong
+      i += 1
+    result
+
+  private val shortValues =
+    val result = new Array[Short](N)
+    var i = 0
+    while i < N do
+      result(i) = (i * 3 + 7).toShort
+      i += 1
+    result
 
   private val expectedSum =
     var result = 0
@@ -46,34 +70,48 @@ object HashMap:
     while i < N do
       result += i * 3 + 7
       i += 1
-    result
+    result * INNER_REPEAT
 
-  private def benchmark(): Unit =
+  private def benchmark[T](values: Array[T], cmp: TotalOrdering[T], fallback: T): Unit =
     var repeat = 0
-    val map = new HashMap[Int](CAPACITY)
+    val map = new HashMap[T](CAPACITY)
     while repeat < INNER_REPEAT do
       var i = 0
       while i < N do
-        map.set(keys(i), i * 3 + 7)
+        map.set(keys(i), values(i))
         i += 1
 
-      var total = 0
       i = N - 1
       while i >= 0 do
-        total += map.get(keys(i), -1)
+        val result = map.get(keys(i), fallback)
+        if !cmp.equiv(result, values(i)) then
+          println("Error")
+          return
         i -= 1
 
-      if total != expectedSum then
-        println(s"Error: total=$total, expectedSum=$expectedSum")
       repeat += 1
 
-  @main def runHashMap(): Unit =
+  @main def runHashMapMono(): Unit =
     var t = 1
     while t <= T do
       val startTime = System.nanoTime()
       var r = 0
       while r < OUTER_REPEAT do
-        benchmark()
+        benchmark[Int](intValues, new IntOrdering, -1)
+        r += 1
+      val duration = System.nanoTime() - startTime
+      println(s"round $t: ${duration / 1000}us")
+      t += 1
+
+  @main def runHashMapMega(): Unit =
+    var t = 1
+    while t <= T do
+      val startTime = System.nanoTime()
+      var r = 0
+      while r < OUTER_REPEAT do
+        benchmark[Int](intValues, new IntOrdering, -1)
+        benchmark[Long](longValues, new LongOrdering, -1)
+        benchmark[Short](shortValues, new ShortOrdering, -1)
         r += 1
       val duration = System.nanoTime() - startTime
       println(s"round $t: ${duration / 1000}us")

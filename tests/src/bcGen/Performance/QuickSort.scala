@@ -5,7 +5,7 @@ object QuickSort:
   private final val OUTER_REPEAT = 100
   private final val N = 8192
 
-  private val values =
+  private val intValues =
     val result = new Array[Int](N)
     var i = 0
     while i < N do
@@ -13,11 +13,19 @@ object QuickSort:
       i += 1
     result
 
-  private val expectedSum =
-    var result = 0L
+  private val shortValues =
+    val result = new Array[Short](N)
     var i = 0
     while i < N do
-      result += values(i)
+      result(i) = ((i * 1103515245L + 12345L) & 0x7fffL).toShort
+      i += 1
+    result
+
+  private val longValues =
+    val result = new Array[Long](N)
+    var i = 0
+    while i < N do
+      result(i) = i * 1103515245L + 12345L
       i += 1
     result
   
@@ -54,30 +62,40 @@ object QuickSort:
     recursiveQuickSort(result, 0, len - 1)
     result
 
-  private def benchmark(): Unit =
-    val sorted = quickSort(values)(using new IntOrdering)
+  private def benchmark[T](values: Array[T], cmp: TotalOrdering[T], minValue: T): Unit =
+    val sorted = quickSort(values)(using cmp)
 
-    var total = 0L
-    var last = Int.MinValue
+    var last = minValue
     var i = 0
     while i < N do
       val current = sorted(i)
-      if current < last then
-        println(s"Wrong order: current=$current last=$last")
+      if cmp.lt(current, last) then
+        println(s"Wrong order")
         return
-      total += current
       last = current
       i += 1
-    if total != expectedSum then
-      println(s"$total != $expectedSum")
 
-  @main def runQuickSort(): Unit =
+  @main def runQuickSortMono(): Unit =
     var t = 1
     while t <= T do
       val startTime = System.nanoTime()
       var r = 0
       while r < OUTER_REPEAT do
-        benchmark()
+        benchmark[Int](intValues, new IntOrdering, Int.MinValue)
+        r += 1
+      val duration = System.nanoTime() - startTime
+      println(s"round $t: ${duration / 1000}us")
+      t += 1
+
+  @main def runQuickSortMega(): Unit =
+    var t = 1
+    while t <= T do
+      val startTime = System.nanoTime()
+      var r = 0
+      while r < OUTER_REPEAT do
+        benchmark[Int](intValues, new IntOrdering, Int.MinValue)
+        benchmark[Short](shortValues, new ShortOrdering, Short.MinValue)
+        benchmark[Long](longValues, new LongOrdering, Long.MinValue)
         r += 1
       val duration = System.nanoTime() - startTime
       println(s"round $t: ${duration / 1000}us")
