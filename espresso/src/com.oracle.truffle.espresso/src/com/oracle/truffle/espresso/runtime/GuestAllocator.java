@@ -49,6 +49,7 @@ import com.oracle.truffle.espresso.impl.ClassRegistries;
 import com.oracle.truffle.espresso.impl.ContextAccessImpl;
 import com.oracle.truffle.espresso.impl.Field;
 import com.oracle.truffle.espresso.impl.Klass;
+import com.oracle.truffle.espresso.impl.LinkedField;
 import com.oracle.truffle.espresso.impl.LanguageAccess;
 import com.oracle.truffle.espresso.impl.LinkedKlass;
 import com.oracle.truffle.espresso.impl.ObjectKlass;
@@ -58,6 +59,7 @@ import com.oracle.truffle.espresso.meta.Meta;
 import com.oracle.truffle.espresso.runtime.staticobject.StaticObject;
 import com.oracle.truffle.espresso.substitutions.JavaType;
 import com.oracle.truffle.espresso.vm.VM;
+import com.oracle.truffle.espresso.classfile.attributes.reified.TypeHints;
 
 /**
  * Class responsible for creating guest objects in Espresso. a helper class {@link AllocationChecks}
@@ -126,12 +128,12 @@ public final class GuestAllocator implements LanguageAccess {
         klass.safeInitialize();
         LinkedKlass lkKlass = klass.getLinkedKlass();
         int specializationIdx = lkKlass.getSpecializationIndex(this.language, classTypeArgs);
-	CompilerAsserts.partialEvaluationConstant(specializationIdx);
+	    CompilerAsserts.partialEvaluationConstant(specializationIdx);
         StaticShape<StaticObject.StaticObjectFactory> reifiedShape = lkKlass.getSpecializedShapeAt(specializationIdx);
-	CompilerAsserts.partialEvaluationConstant(reifiedShape);
+	    CompilerAsserts.partialEvaluationConstant(reifiedShape);
         byte[] reifiedTypes = lkKlass.getSpecializedKeyAt(specializationIdx);
         StaticObject newSpecializedObj = reifiedShape.getFactory().create(klass, false, reifiedTypes);
-        initInstanceFields(newSpecializedObj, klass);
+        initInstanceFieldsSpecialized(newSpecializedObj, klass, reifiedTypes);
         return trackAllocation(klass, newSpecializedObj);
     }
 
@@ -352,6 +354,28 @@ public final class GuestAllocator implements LanguageAccess {
             initLoop(obj, thisKlass);
         } else {
             initLoopNoExplode(obj, thisKlass);
+        }
+    }
+
+    @ExplodeLoop
+    private static void initInstanceFieldsSpecialized(StaticObject obj, ObjectKlass thisKlass, byte[] classTypeArgs) {
+        CompilerAsserts.partialEvaluationConstant(thisKlass);
+        for (Field f : thisKlass.getFieldTable()) {
+            assert !f.isStatic();
+            if (!f.isHidden() && !f.isRemoved()) {
+                if (f.getKind() == JavaKind.Object) {
+                    byte actualType = 'L';
+                    if (f.genericTypeParamKind == TypeHints.CLASS_TYPE_PARAM && f.genericTypeParamIdx >= 0) {
+                        actualType = classTypeArgs[f.genericTypeParamIdx];
+                    }
+                    CompilerAsserts.partialEvaluationConstant(actualType);
+                    if (actualType == 'L') {
+                        LinkedField lkField = f.getSpecializedLinkedField(classTypeArgs);
+                        CompilerAsserts.partialEvaluationConstant(lkField);
+                        lkField.setObject(obj, StaticObject.NULL);
+                    }
+                }
+            }
         }
     }
 
