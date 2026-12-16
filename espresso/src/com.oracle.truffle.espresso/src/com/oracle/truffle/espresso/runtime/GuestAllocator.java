@@ -364,15 +364,19 @@ public final class GuestAllocator implements LanguageAccess {
             assert !f.isStatic();
             if (!f.isHidden() && !f.isRemoved()) {
                 if (f.getKind() == JavaKind.Object) {
-                    byte actualType = 'L';
-                    if (f.genericTypeParamKind == TypeHints.CLASS_TYPE_PARAM && f.genericTypeParamIdx >= 0) {
-                        actualType = classTypeArgs[f.genericTypeParamIdx];
-                    }
-                    CompilerAsserts.partialEvaluationConstant(actualType);
-                    if (actualType == 'L') {
-                        LinkedField lkField = f.getSpecializedLinkedField(classTypeArgs);
-                        CompilerAsserts.partialEvaluationConstant(lkField);
-                        lkField.setObject(obj, StaticObject.NULL);
+                    if (f.inSpecializedShape) {
+                        byte actualType = 'L';
+                        if (f.genericTypeParamKind == TypeHints.CLASS_TYPE_PARAM && f.genericTypeParamIdx >= 0) {
+                            actualType = classTypeArgs[f.genericTypeParamIdx];
+                        }
+                        CompilerAsserts.partialEvaluationConstant(actualType);
+                        if (actualType == 'L') {
+                            LinkedField lkField = f.getSpecializedLinkedField(classTypeArgs);
+                            CompilerAsserts.partialEvaluationConstant(lkField);
+                            lkField.setObject(obj, StaticObject.NULL);
+                        }
+                    } else {
+                        f.setObject(obj, StaticObject.NULL);
                     }
                 }
             }
