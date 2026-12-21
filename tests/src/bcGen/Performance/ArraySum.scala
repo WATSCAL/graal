@@ -2,8 +2,7 @@ package bcGen.Performance
 
 object ArraySum {
   private final val T = 100
-  private final val OUTER_REPEAT = 100
-  private final val INNER_REPEAT = 1000
+  private final val REPEAT = 100000
   private final val N = 1000
 
   val intArray: Array[Int] =
@@ -27,26 +26,28 @@ object ArraySum {
       result(i) = i.toDouble
       i += 1
     result
-  val expectedSum: Int = INNER_REPEAT * 499500
+  val expectedSum: Int = 499500
 
-  private def benchmark[T](base: T, arr: Array[T], adder: BinaryOp[T]): T = {
-    val container = new ArrayContainer[T](arr)
-    var s = base
-    var i = 0
-    while (i < INNER_REPEAT) {
-      s = adder.apply(s, container.reduce(adder))
+  def reduce[T](arr: Array[T], fn: BinaryOp[T]): T =
+    var state = arr(0)
+    var i = 1
+    val length = arr.length
+    while (i < length) {
+      state = fn.apply(state, arr(i))
       i += 1
     }
-    s
-  }
+    state
+
+  private def benchmark[T](arr: Array[T], adder: BinaryOp[T]): T =
+    reduce(arr, adder)
 
   @main def runArraySumMono(): Unit = {
     var t = 1
     while (t <= T) {
       val startTime = System.nanoTime()
       var r = 0
-      while (r < OUTER_REPEAT) {
-        val intResult = benchmark[Int](0, intArray, new IntAddition)
+      while (r < REPEAT) {
+        val intResult = benchmark[Int](intArray, new IntAddition)
         if (intResult != expectedSum) {
           println(s"Error: intResult=$intResult")
         }
@@ -63,14 +64,14 @@ object ArraySum {
     while (t <= T) {
       val startTime = System.nanoTime()
       var r = 0
-      while (r < OUTER_REPEAT) {
-        val intResult = benchmark[Int](0, intArray, new IntAddition)
+      while (r < REPEAT) {
+        val intResult = benchmark[Int](intArray, new IntAddition)
         if intResult != expectedSum then
           println(s"Error: intResult=$intResult")
-        val longResult = benchmark[Long](0, longArray, new LongAddition)
+        val longResult = benchmark[Long](longArray, new LongAddition)
         if longResult != expectedSum then
           println(s"Error: longResult=$longResult")
-        val doubleResult = benchmark[Double](0, doubleArray, new DoubleAddition)
+        val doubleResult = benchmark[Double](doubleArray, new DoubleAddition)
         if doubleResult != expectedSum then
           println(s"Error: doubleResult=$doubleResult")
         r += 1
